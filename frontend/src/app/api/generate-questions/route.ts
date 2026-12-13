@@ -51,7 +51,8 @@ const FALLBACK_QUESTIONS: Record<string, Record<string, string[]>> = {
 
 export async function POST(req: Request) {
   try {
-    const { role, level } = await req.json();
+    const { role, level, count = 5 } = await req.json();
+    const questionCount = Number.isInteger(count) && count > 0 ? count : 5;
 
     // Get the fallback questions based on role and level
     const questions = FALLBACK_QUESTIONS[role]?.[level];
@@ -63,10 +64,68 @@ export async function POST(req: Request) {
       );
     }
 
+    const fallbackQuestions = questions.slice(0, questionCount);
+
+    if (!process.env.GROQ_API_KEY) {
+      return NextResponse.json({
+        role,
+        level,
+        questions: fallbackQuestions,
+        source: "fallback",
+      });
+    }
+
+    try {
+      const response = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            messages: [
+              {
+                role: "system",
+                content: `Generate exactly ${questionCount} interview questions for the ${role} role at the ${level} level. Return them as a JSON object with a "questions" array.`,
+              },
+            ],
+            response_format: { type: "json_object" },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Groq API returned ${response.status}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      const generatedQuestions = JSON.parse(content).questions;
+
+      if (
+        !Array.isArray(generatedQuestions) ||
+        !generatedQuestions.every((question) => typeof question === "string")
+      ) {
+        throw new Error("Groq API returned an invalid questions array");
+      }
+
+      return NextResponse.json({
+        role,
+        level,
+        questions: generatedQuestions,
+        source: "groq",
+      });
+    } catch (error) {
+      console.error("Groq question generation error:", error);
+    }
+
     return NextResponse.json({
       role,
       level,
-      questions,
+      questions: fallbackQuestions,
       source: "fallback",
     });
   } catch (error) {
