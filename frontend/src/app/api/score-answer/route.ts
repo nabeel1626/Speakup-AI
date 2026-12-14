@@ -10,7 +10,11 @@ Score the candidate's answer on a 1-5 integer scale across five dimensions:
 - technical_depth: correct concepts, examples, tradeoffs
 - structure: logical flow, clear sequencing
 - clarity: concise, understandable language
-- confidence: decisive, no excessive hedging
+- confidence: decisive, no excessive hedging. If the transcript is under 5 words,
+  or gives no clear evidence about confidence or filler words, return null.
+
+Confidence must be null when there is not enough evidence to assess it; do not
+guess a numeric confidence score in those cases.
 
 Also provide 2-3 strengths and 2-3 improvements, one short sentence each.
 
@@ -22,7 +26,7 @@ Return ONLY valid JSON with exactly this shape:
   "technical_depth": <1-5>,
   "structure": <1-5>,
   "clarity": <1-5>,
-  "confidence": <1-5>,
+  "confidence": <1-5 or null>,
   "strengths": ["...", "..."],
   "improvements": ["...", "..."],
   "follow_up_question": "string or null"
@@ -67,7 +71,7 @@ export async function POST(req: Request) {
         const data = await res.json();
     const content = data.choices[0].message.content;
     
-    // Validate that the AI returned valid JSON with the correct numbers
+    // Validate that the AI returned valid JSON with the correct scores.
     let parsed;
     try {
       parsed = JSON.parse(content);
@@ -77,7 +81,11 @@ export async function POST(req: Request) {
 
     const requiredKeys = ["relevance", "technical_depth", "structure", "clarity", "confidence"];
     for (const key of requiredKeys) {
-      if (typeof parsed[key] !== "number" || parsed[key] < 1 || parsed[key] > 5) {
+      const isNullableConfidence = key === "confidence" && parsed[key] === null;
+      if (
+        !isNullableConfidence &&
+        (typeof parsed[key] !== "number" || parsed[key] < 1 || parsed[key] > 5)
+      ) {
         return NextResponse.json({ error: "AI returned invalid scores" }, { status: 502 });
       }
     }

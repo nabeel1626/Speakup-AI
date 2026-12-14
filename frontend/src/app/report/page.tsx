@@ -11,6 +11,18 @@ const DIMENSIONS = [
   { key: "confidence", label: "Confidence" },
 ];
 
+type ReportAnswer = {
+  question: string;
+  transcript: string;
+  score?: Record<string, number | null>;
+};
+
+type ReportData = {
+  role: string;
+  level: string;
+  answers: ReportAnswer[];
+};
+
 function ReportContent() {
   const searchParams = useSearchParams();
   const dataString = searchParams.get("data");
@@ -19,7 +31,7 @@ function ReportContent() {
     return <div className="p-8 text-error">No report data found.</div>;
   }
 
-  let reportData;
+  let reportData: ReportData;
   try {
     reportData = JSON.parse(decodeURIComponent(dataString));
   } catch {
@@ -37,7 +49,7 @@ function ReportContent() {
         </p>
 
         <div className="space-y-4">
-          {reportData.answers.map((a: any, i: number) => (
+            {reportData.answers.map((a, i) => (
             <div key={i} className="surface-elevated p-6">
               <p className="font-mono text-xs text-on-surface-variant mb-2">Q{i + 1}</p>
               <p className="font-body text-base mb-3">{a.question}</p>
@@ -54,7 +66,7 @@ function ReportContent() {
                     >
                       {d.label}:{" "}
                       <span className="text-primary font-bold">
-                        {a.score[d.key]}
+                        {a.score[d.key] ?? "N/A"}
                       </span>
                     </span>
                   ))}

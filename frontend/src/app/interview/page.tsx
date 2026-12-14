@@ -14,7 +14,7 @@ type ScoreResult = {
   technical_depth: number;
   structure: number;
   clarity: number;
-  confidence: number;
+  confidence: number | null;
   strengths: string[];
   improvements: string[];
   follow_up_question?: string | null;
@@ -437,7 +437,7 @@ export default function Interview() {
                 {DIMENSIONS.map((d) => (
                   <div key={d.key} className="surface-elevated-low p-3">
                     <p className="font-mono text-xs text-on-surface-variant mb-1">{d.label}</p>
-                    <p className="font-display text-2xl font-bold text-primary">{(score[d.key] as number) ?? "–"}</p>
+                    <p className="font-display text-2xl font-bold text-primary">{score[d.key] ?? "N/A"}</p>
                   </div>
                 ))}
               </div>
@@ -481,8 +481,12 @@ export default function Interview() {
 
   // ---------- Summary screen ----------
   const scored = answers.filter((a) => a.score);
-  const avg = (key: keyof ScoreResult) =>
-    scored.length ? (scored.reduce((sum, a) => sum + ((a.score?.[key] as number) || 0), 0) / scored.length).toFixed(1) : "–";
+  const avg = (key: keyof ScoreResult) => {
+    const values = scored
+      .map((a) => a.score?.[key])
+      .filter((value): value is number => typeof value === "number");
+    return values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1) : "N/A";
+  };
 
   return (
     <main className="min-h-screen bg-surface text-on-surface p-8 animate-fade-in-up">
@@ -523,7 +527,7 @@ export default function Interview() {
                 <div className="flex gap-3 flex-wrap font-mono text-xs">
                   {DIMENSIONS.map((d) => (
                     <span key={d.key} className="text-on-surface-variant">
-                      {d.label}: <span className="text-primary">{a.score?.[d.key]}</span>
+                      {d.label}: <span className="text-primary">{a.score?.[d.key] ?? "N/A"}</span>
                     </span>
                   ))}
                 </div>
